@@ -818,8 +818,10 @@ final class WindowManager {
             }
         }
         let attenuation = DisplayMenu.attenuation
+        let subtle = DisplayMenu.subtleHeader
         for item in entries {
-            item.preview.attenuate(item.dockEdge == nil || item === hovered ? 0 : attenuation)
+            let resting = item.dockEdge != nil && item !== hovered
+            item.preview.attenuate(resting ? attenuation : 0, subtle: resting && subtle)
         }
         if ticks % 10 == 0 && hovered == nil {
             for card in entries where card.placeholder && !card.window.stillListed && confirmedClosed(card.window) {

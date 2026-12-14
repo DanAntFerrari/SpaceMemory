@@ -199,14 +199,16 @@ final class PreviewPanel {
 
     private let veil = NSView()
     private var applied = -1
-    func attenuate(_ amount: Int) {
-        guard amount != applied else { return }
+    private var appliedHeader = false
+    func attenuate(_ amount: Int, subtle: Bool = false) {
+        guard amount != applied || appliedHeader != subtle else { return }
+        appliedHeader = subtle
         applied = amount
         let quiet = amount > 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        header.layer?.backgroundColor = NSColor(white: quiet ? 0.27 : 0.1, alpha: 0.96).cgColor
-        titleLabel.textColor = NSColor(white: quiet ? 0.94 : 1, alpha: 1)
+        header.layer?.backgroundColor = NSColor(white: subtle ? 0.87 : 0.1, alpha: 0.98).cgColor
+        titleLabel.textColor = NSColor(white: subtle ? 0.15 : 1, alpha: 1)
         panel.contentView?.layer?.borderColor = NSColor.white.withAlphaComponent(quiet ? 0.08 : 0.22).cgColor
         veil.layer?.opacity = Float(amount) / 100
         CATransaction.commit()

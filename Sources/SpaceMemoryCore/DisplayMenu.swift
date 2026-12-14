@@ -21,6 +21,15 @@ final class DisplayMenu: NSObject, NSMenuDelegate {
         root.delegate = self
     }
 
+    static let headerKey = "SpaceMemory.subtleHeader"
+    static var subtleHeader: Bool {
+        UserDefaults.standard.object(forKey: headerKey) as? Bool ?? true
+    }
+
+    @objc private func toggleHeader(_ sender: NSMenuItem) {
+        UserDefaults.standard.set(!Self.subtleHeader, forKey: Self.headerKey)
+    }
+
     static let attenuationKey = "SpaceMemory.sideAttenuation"
     static var attenuation: Int {
         let value = UserDefaults.standard.object(forKey: attenuationKey) as? Int ?? 35
@@ -41,6 +50,9 @@ final class DisplayMenu: NSObject, NSMenuDelegate {
             item.tag = value
             item.state = Self.attenuation == value ? .on : .off
         }
+        let header = menu.addItem(withTitle: "Intestazioni discrete", action: #selector(toggleHeader(_:)), keyEquivalent: "")
+        header.target = self
+        header.state = Self.subtleHeader ? .on : .off
         menu.addItem(.separator())
         for kind in DisplayKind.allCases {
             let displays = NSScreen.screens.filter { DisplayKind.kind($0) == kind }
