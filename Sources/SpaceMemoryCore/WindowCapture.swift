@@ -30,7 +30,7 @@ final class WindowCapture: NSObject, SCStreamDelegate, SCStreamOutput {
     func makeLayer() -> CALayer {
         let layer = CALayer()
         layer.backgroundColor = NSColor.windowBackgroundColor.cgColor
-        layer.contentsGravity = .resize
+        layer.contentsGravity = .resizeAspect
         layer.cornerRadius = 10
         layer.masksToBounds = true
         layer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
@@ -151,9 +151,67 @@ private final class CardView: NSView {
 /// A floating panel showing a window's live preview.
 final class PreviewPanel {
     let panel: NSPanel
+    private let tile = MessageTile()
+    private let placeholder = NSImageView()
+    func setPlaceholder(_ enabled: Bool, micro: Bool) {
+        placeholder.isHidden = !enabled || micro || hasBadge
+        placeholder.image = iconView.image
+    }
+    private let microIcon = NSImageView()
+    private let microBackground = NSView()
+    private var isPresentation = false
+
+    func setMicro(_ micro: Bool, presentation: Bool) {
+        isPresentation = presentation
+        microBackground.isHidden = !micro || presentation
+        microIcon.isHidden = !micro
+        header.isHidden = micro || showsBadge
+        tile.isHidden = micro || !hasBadge
+        if micro {
+            microIcon.image = iconView.image
+            resizeIcon()
+        }
+    }
+
+    private func resizeIcon() {
+        guard !microIcon.isHidden, let container = panel.contentView else { return }
+        let size = frame.size == .zero ? container.bounds.size : frame.size
+        let d = min(isPresentation ? 16 : 30, min(size.width, size.height) - 2)
+        microIcon.frame = CGRect(x: isPresentation ? 0 : (size.width-d)/2,
+                                 y: isPresentation ? 0 : (size.height-d)/2, width: max(1,d), height: max(1,d))
+    }
+    private var hasBadge = false
     private let header: NSView
+    var showsBadge: Bool { hasBadge }
+    var chatService: ChatService? { showsBadge ? tile.service : nil }
+    func updateBadge(_ value: ChatSnapshot) { tile.snapshot = value }
+    func advanceSnippet() { tile.index += 1 }
+    func useBadge(_ service: ChatService) {
+        hasBadge = true
+        tile.service = service
+        tile.icon = iconView.image
+        tile.index = 0
+        tile.isHidden = false
+        header.isHidden = true
+    }
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
+
+    private let veil = NSView()
+    private var applied = -1
+    func attenuate(_ amount: Int) {
+        guard amount != applied else { return }
+        applied = amount
+        let quiet = amount > 0
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        header.layer?.backgroundColor = NSColor(white: quiet ? 0.27 : 0.1, alpha: 0.96).cgColor
+        titleLabel.textColor = NSColor(white: quiet ? 0.94 : 1, alpha: 1)
+        panel.contentView?.layer?.borderColor = NSColor.white.withAlphaComponent(quiet ? 0.08 : 0.22).cgColor
+        veil.layer?.opacity = Float(amount) / 100
+        CATransaction.commit()
+        panel.hasShadow = !quiet
+    }
 
     init(capture: WindowCapture) {
         let initial = CGRect(x: 0, y: 0, width: 240, height: 160)
@@ -196,11 +254,35 @@ final class PreviewPanel {
         titleLabel.frame = CGRect(x: 27, y: 4, width: initial.width - 33, height: 16)
         titleLabel.font = .systemFont(ofSize: 11, weight: .medium)
         titleLabel.textColor = .white
-        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.lineBreakMode = .byTruncatingMiddle
         titleLabel.autoresizingMask = [.width]
         header.addSubview(titleLabel)
+        placeholder.frame = CGRect(x: 0, y: 0, width: initial.width, height: initial.height-24)
+        placeholder.autoresizingMask = [.width,.height]
+        placeholder.imageScaling = .scaleProportionallyDown
+        placeholder.isHidden = true
+        container.addSubview(placeholder)
         container.addSubview(header)
 
+        tile.frame = container.bounds
+        tile.autoresizingMask = [.width, .height]
+        tile.isHidden = true
+        container.addSubview(tile)
+        microBackground.frame = container.bounds
+        microBackground.wantsLayer = true
+        microBackground.layer?.backgroundColor = NSColor(white: 0.13, alpha: 1).cgColor
+        microBackground.autoresizingMask = [.width, .height]
+        microBackground.isHidden = true
+        container.addSubview(microBackground)
+        microIcon.isHidden = true
+        microIcon.imageScaling = .scaleProportionallyUpOrDown
+        container.addSubview(microIcon)
+        veil.frame = container.bounds
+        veil.autoresizingMask = [.width, .height]
+        veil.wantsLayer = true
+        veil.layer?.backgroundColor = NSColor(white: 0.38, alpha: 1).cgColor
+        veil.layer?.opacity = 0
+        container.addSubview(veil)
         panel.contentView = container
     }
 
@@ -209,6 +291,7 @@ final class PreviewPanel {
 
     func setFrame(_ rect: CGRect, animated: Bool = false) {
         frame = rect
+        defer { resizeIcon() }
         let target = Screens.toAppKit(rect)
         if animated {
             NSAnimationContext.runAnimationGroup({ context in
@@ -226,6 +309,7 @@ final class PreviewPanel {
     /// Moves immediately, canceling any animation in progress.
     func jump(to rect: CGRect) {
         frame = rect
+        defer { resizeIcon() }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0
             panel.animator().setFrame(Screens.toAppKit(rect), display: true)
@@ -238,7 +322,15 @@ final class PreviewPanel {
         iconView.image = icon
     }
 
-    func showHeader(_ visible: Bool) { header.isHidden = !visible }
+    func showHeader(_ visible: Bool) {
+        hasBadge = false
+        placeholder.isHidden = true
+        microIcon.isHidden = true
+        microBackground.isHidden = true
+        tile.isHidden = true
+        tile.snapshot = ChatSnapshot()
+        header.isHidden = !visible
+    }
     /// Enabled only during a content drag. The event tap handles all other input.
     func setRefusesDrops(_ refuses: Bool) { panel.ignoresMouseEvents = !refuses }
     func show() { panel.orderFrontRegardless() }

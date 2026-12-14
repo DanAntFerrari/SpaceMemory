@@ -41,6 +41,11 @@ final class AXWindow {
 
     var title: String { (copyAttribute(kAXTitleAttribute) as? String) ?? "" }
 
+    var stillListed: Bool {
+        guard let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]] else { return true }
+        return list.contains { ($0[kCGWindowNumber as String] as? CGWindowID) == id }
+    }
+
     var isFullScreen: Bool { (copyAttribute("AXFullScreen") as? Bool) ?? false }
 
     var isStandard: Bool {
@@ -136,6 +141,10 @@ final class AXWindow {
     static func at(_ point: CGPoint) -> AXWindow? {
         guard let top = listedWindows().first(where: { $0.layer == 0 && $0.bounds.contains(point) }) else { return nil }
         return windows(ofPID: top.pid).first { $0.id == top.id && $0.isStandard }
+    }
+
+    static func visibleIDs(in screen: CGRect) -> Set<CGWindowID> {
+        Set(listedWindows().filter { $0.layer == 0 && $0.bounds.intersection(screen).width > 8 && $0.bounds.height > 32 }.map { $0.id })
     }
 
     /// All standard windows on screen, frontmost first.

@@ -3,6 +3,7 @@ import ApplicationServices
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let manager = WindowManager()
+    private let displayMenu = DisplayMenu()
     private let shortcut = ShortcutController()
     private var toggleItem: NSMenuItem?
     private var statusItem: NSStatusItem?
@@ -66,6 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
             return args[i + 1].split(separator: ",").map(String.init)
         }
+        if let raw = names(after: "--resume-focus-window")?.first, let id = CGWindowID(raw) {
+            manager.resumeFocus(id)
+            if args.contains("--check-trio") { Task { @MainActor in await manager.checkTrio(id) } }
+        }
         let gestureApps = names(after: "--check-gestures")
         let fullViewApps = names(after: "--check-fullview")
         let shortcutPhase = names(after: "--check-shortcut")?.first
@@ -102,9 +107,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(toggle)
         toggleItem = toggle
         updateToggleItem()
+        let split = menu.addItem(withTitle: "Affianca al clic su un’anteprima", action: #selector(toggleSplit(_:)), keyEquivalent: "")
+        split.target = self
+        split.state = manager.splitOnClick ? .on : .off
+        let displays = menu.addItem(withTitle: displayMenu.root.title, action: nil, keyEquivalent: "")
+        displays.submenu = displayMenu.root
+        displayMenu.changed = { [weak self] in self?.manager.applyDisplaySettings() }
         let change = NSMenuItem(title: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "")
         change.target = self
         menu.addItem(change)
+        menu.addItem(.separator())
+        let note = NSMenuItem(title: "Anteprime visibili anche in condivisione", action: nil, keyEquivalent: "")
+        note.isEnabled = false
+        menu.addItem(note)
+        for service in ChatService.allCases {
+            guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: service.rawValue) != nil ||
+                  !NSRunningApplication.runningApplications(withBundleIdentifier: service.rawValue).isEmpty else { continue }
+            let name = service == .telegramDesktop ? "Telegram Desktop" : service.name
+            let options = ChatOptions.load(service)
+            let submenu = NSMenu(title: name)
+            menu.addItem(withTitle: name, action: nil, keyEquivalent: "").submenu = submenu
+            let preview = service == .whatsapp ? "Anteprime a rotazione · non lette" : "Anteprime a rotazione · recenti"
+            for (tag, text) in ["Mostra conteggio", preview].enumerated() {
+                let option = NSMenuItem(title: text, action: #selector(toggleChatOption(_:)), keyEquivalent: "")
+                option.target = self
+                option.representedObject = service.rawValue
+                option.tag = tag
+                option.state = (tag == 0 ? options.counts : options.previews) ? .on : .off
+                submenu.addItem(option)
+            }
+        }
+        menu.addItem(.separator())
         let restore = NSMenuItem(title: "Restore All Windows", action: #selector(restoreAll), keyEquivalent: "r")
         restore.target = self
         menu.addItem(restore)
@@ -112,6 +145,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.menu = menu
         statusItem = item
         statusLine = status
+    }
+
+    @objc private func toggleSplit(_ item: NSMenuItem) {
+        manager.splitOnClick.toggle()
+        item.state = manager.splitOnClick ? .on : .off
+    }
+
+    @objc private func toggleChatOption(_ item: NSMenuItem) {
+        guard let id = item.representedObject as? String, let service = ChatService(rawValue: id) else { return }
+        item.state = item.state == .on ? .off : .on
+        var options = ChatOptions.load(service)
+        if item.tag == 0 { options.counts = item.state == .on }
+        else { options.previews = item.state == .on }
+        manager.setChatOptions(service, options: options)
     }
 
     @objc private func restoreAll() { manager.restoreEverything() }
