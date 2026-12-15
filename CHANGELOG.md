@@ -2,6 +2,13 @@
 
 This log covers the personal experiments by [Daniele Antonio Ferrari](https://github.com/DanAntFerrari) on top of [olimeme’s macOS prototype](https://github.com/olimeme/SpaceMemory). [Scott Jenson’s Akademy talk](https://www.youtube.com/watch?v=V7AfAcQwLW0&t=1741s) explains the spatial desktop concept behind the original work.
 
+## 2026-12-15 · Focus window recovery
+
+- Recover a background window that moves out of its parked position without changing focus. Check visible positions against Accessibility and wait for motion to settle before intervening.
+- Observe focus changes directly and keep the existing focus check at 1 Hz when subscribed, 5 Hz otherwise. Activation, workspace changes, display changes and wake also trigger checks.
+- Run `Tests/Parking/run.sh` with SpaceMemory closed on one display from a terminal with Accessibility access. Leave the desktop idle during the check. The fixture moves its own windows.
+- Launch with `-SpaceMemory.traceParking YES` for event diagnostics. Add `-SpaceMemory.observeOnly YES` to suppress automatic drift repairs. Neither option identifies the process that initiated a move.
+
 ## 2026-12-15 · Side card ordering
 
 ### Features
