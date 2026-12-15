@@ -143,3 +143,23 @@ for showCounts in [true,false] {
     }
 }
 print("Independent per-app count and preview settings verified")
+
+let projectA = SideOrder.projectKey("2026_01_Orione_Proposta_v2.pptx")
+precondition(projectA == "orione" && projectA == SideOrder.projectKey("Copia di ÓRIONE - Analisi.xlsx"))
+precondition(SideOrder.projectKey("Presentazione 7 - Microsoft PowerPoint") == nil)
+let samples: [SideOrder.Card] = [
+    .init(key: projectA, widget: false, aged: false, lastUse: 10),
+    .init(key: "marte", widget: false, aged: false, lastUse: 20),
+    .init(key: projectA, widget: false, aged: false, lastUse: 30),
+    .init(key: projectA, widget: false, aged: true, lastUse: 1),
+    .init(key: nil, widget: true, aged: true, lastUse: 0),
+    .init(key: nil, widget: false, aged: false, lastUse: 10)
+]
+for (widgets, titles, expected) in [(true,true,[4,2,0,1,5,3]),(true,false,[4,2,1,0,5,3]),
+                                  (false,true,[2,0,1,5,3,4]),(false,false,[2,1,0,5,3,4])] {
+    defaults.set(widgets,forKey:SideOrder.widgetsKey)
+    defaults.set(titles,forKey:SideOrder.projectsKey)
+    let result = SideOrder.load(defaults).rank(samples)
+    precondition(result.indices == expected && result.primary == (widgets ? 5 : 4))
+}
+print("Title matching, widget priority, inactive tiers and all four order settings passed")
