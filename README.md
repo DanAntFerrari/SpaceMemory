@@ -2,11 +2,17 @@
 
 A macOS window manager for wide screens. The window you're using stays in the center, and your other windows sit at the screen edges as small live previews.
 
-Based on Scott Jenson's talk [Are we really going to use the same Desktop UX forever?](https://www.youtube.com/watch?v=V7AfAcQwLW0) from Akademy 2026.
+[olimeme](https://github.com/olimeme) built the [original SpaceMemory prototype](https://github.com/olimeme/SpaceMemory) for macOS. The design draws on Scott Jenson's talk [Are we really going to use the same Desktop UX forever?](https://www.youtube.com/watch?v=V7AfAcQwLW0) from Akademy 2026.
 
 ![Focus mode, with one window in the center and cards on both edges](docs/images/focus-mode.svg)
 
-This is a prototype. It's only been tested with simulated input, on one display, on macOS 26.
+## About this fork
+
+[Daniele Antonio Ferrari](https://github.com/DanAntFerrari) maintains this experimental branch to explore working across several projects on a laptop and a larger display. The [fork changelog](CHANGELOG.md) records features, fixes, tests and links to upstream contributions. The original interaction guide follows below. Some actions depend on the fork settings.
+
+In **Schermi e anteprime**, turn off **Widget in alto** and **Raggruppa per titolo** to return to the original ordering of this fork. With both enabled, messaging widgets come first and related documents stay together within each activity tier on the same edge. You can adjust the header contrast and the preview veil independently.
+
+The prototype has been exercised on one MacBook display. External display behavior still needs hands-on testing.
 
 ## Terms
 
