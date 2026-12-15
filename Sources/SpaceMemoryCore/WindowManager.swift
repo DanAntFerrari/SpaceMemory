@@ -14,6 +14,7 @@ final class ManagedEntry {
     var slotFrame: CGRect = .zero
     var micro = false
     var placeholder = false
+    var projectKey: String?
     var lastUse: TimeInterval = 0
     var dockedAt = ProcessInfo.processInfo.systemUptime
     var idleDeadline = TimeInterval.infinity
@@ -644,6 +645,7 @@ final class WindowManager {
         entry.dockScreenFrame = screenFrame
         entry.capture.setQuality(.card)
         let title = entry.window.title
+        entry.projectKey = SideOrder.projectKey(title)
         entry.preview.setHeader(title: title.isEmpty ? entry.window.appName : title,
                                 icon: NSRunningApplication(processIdentifier: entry.window.pid)?.icon)
         entry.preview.showHeader(true)
@@ -688,6 +690,11 @@ final class WindowManager {
         layOutCards()
         settleMainWindow()
         updateCoveredColumns()
+    }
+
+    func reorderCards() {
+        setHovered(nil)
+        layOutCards()
     }
 
     private func layOutCards() {
@@ -760,12 +767,12 @@ final class WindowManager {
             return
         }
         let profile = DisplayKind.profile(screen)
-        let sorted = column.sorted { a, b in
-            if a.aged != b.aged { return !a.aged }
-            return a.lastUse > b.lastUse
-        }
+        let order = SideOrder.load().rank(column.map {
+            .init(key: $0.projectKey, widget: $0.preview.showsBadge, aged: $0.aged, lastUse: $0.lastUse)
+        })
+        let sorted = order.indices.map { column[$0] }
         let slots = SideLayout.slots(sorted.map { cardSize(for: $0) }, screen: screen, width: profile.mode == .icons ? 36 : width,
-                                     left: edge == .left, recentCount: sorted.filter { !$0.aged }.count, maxColumns: profile.maxColumns(screen))
+                                     left: edge == .left, recentCount: order.primary, maxColumns: profile.maxColumns(screen))
         for (entry, slot) in zip(sorted, slots) {
             entry.slotFrame = slot.frame
             entry.hitRect = slot.frame

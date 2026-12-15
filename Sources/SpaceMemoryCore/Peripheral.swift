@@ -436,3 +436,69 @@ struct SplitPlacement {
         return Self(existing: fromLeft ? right : left, incoming: fromLeft ? left : right)
     }
 }
+
+/// Rank only within one edge of one screen. Avoid using the order in which
+/// ScreenCaptureKit delivered its frames as a proxy for working together.
+struct SideOrder {
+    struct Card {
+        let key: String?
+        let widget: Bool
+        let aged: Bool
+        let lastUse: TimeInterval
+    }
+
+    static let widgetsKey = "SpaceMemory.widgetsFirst"
+    static let projectsKey = "SpaceMemory.groupTitles"
+    var widgetsFirst: Bool
+    var groupTitles: Bool
+
+    static func load(_ defaults: UserDefaults = .standard) -> Self {
+        Self(widgetsFirst: defaults.object(forKey: widgetsKey) as? Bool ?? true,
+             groupTitles: defaults.object(forKey: projectsKey) as? Bool ?? true)
+    }
+
+    private static let ignored: Set<String> = [
+        "microsoft","powerpoint","excel","word","keynote","finder","chrome","safari","outlook",
+        "pptx","docx","xlsx","pdf","untitled","senza","titolo","presentazione","presentation",
+        "copia","copy","documento","document","progetto","project","final","finale","bozza",
+        "draft","versione","version","download","downloads","desktop","cartella","folder",
+        "report","meeting","notes","note","slide","slides","file","nuovo","nuova","new",
+        "della","delle","degli","with","from","teams","chatgpt","recents","recenti"
+    ]
+
+    // Keep a single anchor per title so a generic shared suffix cannot merge two projects.
+    static func projectKey(_ title: String) -> String? {
+        let normalized = title.folding(options: [.diacriticInsensitive,.caseInsensitive], locale: Locale(identifier:"en_US_POSIX"))
+        for part in normalized.split(whereSeparator: { !$0.isLetter && !$0.isNumber }) {
+            let word = String(part)
+            guard part.filter({ $0.isLetter }).count >= 4, !ignored.contains(word) else { continue }
+            return word
+        }
+        return nil
+    }
+
+    func rank(_ cards: [Card]) -> (indices: [Int], primary: Int) {
+        func pinned(_ c: Card) -> Bool { widgetsFirst && c.widget }
+        func tier(_ c: Card) -> Int { pinned(c) ? 0 : (c.aged ? 2 : 1) }
+        let recent = cards.indices.sorted { i,j in
+            let a = cards[i], b = cards[j]
+            if tier(a) != tier(b) { return tier(a) < tier(b) }
+            if a.lastUse != b.lastUse { return a.lastUse > b.lastUse }
+            return i < j
+        }
+        var groups: [[Int]] = []
+        var byTier: [Int:[String:Int]] = [:]
+        for i in recent {
+            let card = cards[i]
+            guard groupTitles, !card.widget, let key = card.key else { groups.append([i]); continue }
+            let t = tier(card)
+            if let index = byTier[t]?[key] {
+                groups[index].append(i)
+            } else {
+                byTier[t,default:[:]][key] = groups.count
+                groups.append([i])
+            }
+        }
+        return (groups.flatMap { $0 }, cards.filter { tier($0) < 2 }.count)
+    }
+}

@@ -15,6 +15,7 @@ enum DisplayKind: String, CaseIterable {
 
 final class DisplayMenu: NSObject, NSMenuDelegate {
     var changed: (() -> Void)?
+    var orderChanged: (() -> Void)?
     let root = NSMenu(title: "Schermi e anteprime")
     override init() {
         super.init()
@@ -40,8 +41,23 @@ final class DisplayMenu: NSObject, NSMenuDelegate {
         UserDefaults.standard.set(sender.tag, forKey: Self.attenuationKey)
     }
 
+    @objc private func toggleOrder(_ item: NSMenuItem) {
+        guard let key = item.representedObject as? String else { return }
+        UserDefaults.standard.set(item.state != .on, forKey: key)
+        orderChanged?()
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        let order = SideOrder.load()
+        for (name,key,enabled) in [("Widget in alto",SideOrder.widgetsKey,order.widgetsFirst),
+                                   ("Raggruppa per titolo",SideOrder.projectsKey,order.groupTitles)] {
+            let toggle = menu.addItem(withTitle: name, action: #selector(toggleOrder(_:)), keyEquivalent: "")
+            toggle.target = self
+            toggle.representedObject = key
+            toggle.state = enabled ? .on : .off
+        }
+        menu.addItem(.separator())
         let choices = NSMenu(title: "Attenuazione laterale")
         menu.addItem(withTitle: choices.title, action: nil, keyEquivalent: "").submenu = choices
         for (name, value) in [("Nessuna",0), ("Leggera",20), ("Media",35), ("Forte",55)] {

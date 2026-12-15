@@ -112,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         split.state = manager.splitOnClick ? .on : .off
         let displays = menu.addItem(withTitle: displayMenu.root.title, action: nil, keyEquivalent: "")
         displays.submenu = displayMenu.root
+        displayMenu.orderChanged = { [weak self] in self?.manager.reorderCards() }
         displayMenu.changed = { [weak self] in self?.manager.applyDisplaySettings() }
         let change = NSMenuItem(title: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "")
         change.target = self
